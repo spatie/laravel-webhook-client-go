@@ -171,10 +171,11 @@ func (DatabaseWebhookCallModel) StoreWebhook(ctx context.Context, r *web.Request
 	}
 	maps.Copy(payload, clean.(map[string]any))
 	call := WebhookCall{Name: cfg.Name, URL: r.FullURL(), Headers: db.NewJSON(HeadersToStore(r.Header, cfg.StoreHeaders)), Payload: db.NewJSON(payload)}
-	if cfg.StoreAttachments && len(attachments) > 0 {
-		stored := db.NewJSON(attachments)
-		call.Attachments = &stored
+	stored := db.NewJSON([]Attachment{})
+	if cfg.StoreAttachments {
+		stored.V = append(stored.V, attachments...)
 	}
+	call.Attachments = &stored
 	err = model.Create(ctx, &call)
 	return call, err
 }

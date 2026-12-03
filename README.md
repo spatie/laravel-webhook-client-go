@@ -21,7 +21,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-webhook-client-go@v0.1.0
+go get github.com/spatie/laravel-webhook-client-go@v0.1.1
 ```
 
 ### Configuring the package
@@ -74,7 +74,7 @@ First, the package verifies the signature. Invalid signatures fire `InvalidWebho
 
 Accepted requests are stored before your native Laravel job is dispatched. Dispatch failures are saved in the call's exception field and returned. After dispatch, the package returns `{"message":"ok"}` by default. It does not deduplicate deliveries automatically.
 
-Read the [documentation](https://spatie.be/docs/laravel-webhook-client-go/v1/introduction) or the [repository docs](docs/introduction.md) for signature verification, custom models and jobs, multiple senders, attachments, replay and pruning. The docs follow the PHP README's installation and usage sections, with Go examples and explicit behavior differences.
+Read the [documentation](https://spatie.be/docs/laravel-webhook-client-go/v1/introduction) or the [repository docs](docs/introduction.md) for signature verification, custom models and jobs, multiple senders, attachments, replay and pruning. New calls keep file attachments separate from ordinary payload fields even when attachment extraction is disabled. The docs follow the PHP README's installation and usage sections, with Go examples and explicit behavior differences.
 
 ## Testing
 

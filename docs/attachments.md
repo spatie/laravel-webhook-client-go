@@ -21,7 +21,9 @@ for _, file := range files {
 
 `Open` reads persisted bytes without creating a temporary file. Treat filenames as untrusted metadata, never filesystem paths. `GetAttachments` reads the dedicated column first, including an explicitly empty list. If that column is nil, it can decode PHP-style legacy `payload["attachments"]` metadata. Malformed legacy data returns an error. This is an import convenience, not automatic PHP database schema migration.
 
-Set `cfg.StoreAttachments = false` to skip file-content extraction entirely. Set `cfg.Attachments` to your own extraction function to choose specific files or add validation. The default `AttachmentsFromRequest` uses native map binding to enumerate uploads. `AttachmentFromUpload` converts one `*web.Upload` directly.
+Set `cfg.StoreAttachments = false` to skip file-content extraction entirely. New calls store an explicit empty attachments list when no files are retained, including when extraction is disabled. This prevents ordinary payload fields from being interpreted as legacy attachments. Existing imported rows with a nil attachments column keep the legacy fallback.
+
+Set `cfg.Attachments` to your own extraction function to choose specific files or add validation. The default `AttachmentsFromRequest` uses native map binding to enumerate uploads. `AttachmentFromUpload` converts one `*web.Upload` directly.
 
 Laravel consumes multipart bodies before handlers run. The default body-HMAC validator rejects multipart requests with `ErrBodyUnavailable`. Configure a sender-specific validator for its documented multipart authentication, such as a signed metadata header. Do not silently authenticate an empty body.
 

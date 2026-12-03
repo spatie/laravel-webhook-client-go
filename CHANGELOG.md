@@ -2,6 +2,11 @@
 
 All notable changes will be documented here.
 
+## 0.1.1 - 2026-12-03
+
+- Keep ordinary payload fields separate from attachments even when no files are retained.
+- Store an explicit empty attachments list on new calls, preserving legacy fallback only for older rows.
+
 ## 0.1.0 - 2026-12-03
 
 - Port Webhook Client to the official Laravel Go beta.

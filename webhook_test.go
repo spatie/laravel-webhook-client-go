@@ -89,6 +89,9 @@ func TestSignedRequestsPersistThenRunTheRegisteredJobOnARealWorker(t *testing.T)
 	if !reflect.DeepEqual(stored.Payload.V["attachments"], []any{"ordinary input"}) {
 		t.Fatalf("payload attachments overwritten: %v", stored.Payload.V)
 	}
+	if files, err := stored.GetAttachments(); err != nil || len(files) != 0 {
+		t.Fatalf("ordinary payload became attachments: %+v, %v", files, err)
+	}
 	client.AssertDatabaseCount("jobs", 1)
 	// Read fresh model data at execution rather than a stale queued snapshot.
 	if err := model.Update(client.Context(), &stored, db.Values{"name": "fresh"}); err != nil {
@@ -276,8 +279,11 @@ func TestMultipartUploadsStaySeparateFromPayloadAndCanBeDisabled(t *testing.T) {
 						t.Fatalf("incorrect file: %+v", file)
 					}
 				}
-			} else if stored.Attachments != nil {
-				t.Fatal("attachments persisted while disabled")
+			} else {
+				files, err := stored.GetAttachments()
+				if err != nil || len(files) != 0 {
+					t.Fatalf("disabled attachments = %+v, %v", files, err)
+				}
 			}
 		})
 	}
