@@ -6,7 +6,7 @@
 
 A webhook is a way for an app to provide information to another app about a specific event. The way the two apps communicate is with a simple HTTP request.
 
-This package allows you to receive webhooks in a Laravel Go app. It has support for verifying signed calls, storing payloads and processing the payloads in a queued job. Signature validators, profiles, responses, storage models and processing jobs are all replaceable.
+This package allows you to receive webhooks in a Laravel Go app. It has support for verifying signed calls, storing payloads and processing the payloads in a queued job.
 
 ## Support us
 
@@ -39,42 +39,42 @@ func (j ProcessWebhook) Handle(ctx context.Context) error {
 }
 ```
 
-Configure a processor and install the package in `bootstrap/app.go`. Import `github.com/spatie/laravel-webhook-client-go` as `webhookclient`:
+Configure a processor and add the returned package to `laravel.Options.Packages` in `bootstrap/app.go`. Import `github.com/spatie/laravel-webhook-client-go` as `webhookclient`:
 
 ```go
-endpoint := webhookclient.NewProcessor(
-    webhookclient.NewWebhookConfig("default", ""),
-    webhookclient.DatabaseWebhookCallModel{},
-    webhookclient.NewQueuedJob(func(call webhookclient.WebhookCall) ProcessWebhook {
-        return ProcessWebhook{Call: call}
-    }),
-)
-
-// In laravel.Options:
-Packages: []laravel.Package{
-    webhookclient.New(func(cfg *webhookclient.Config) {
-        cfg.Endpoints = []webhookclient.Endpoint{endpoint.Endpoint("/webhooks")}
-    }),
-},
+func Webhooks() laravel.Package {
+    processor := webhookclient.NewProcessor(
+        webhookclient.NewWebhookConfig("default", ""),
+        webhookclient.DatabaseWebhookCallModel{},
+        webhookclient.NewQueuedJob(func(call webhookclient.WebhookCall) ProcessWebhook {
+            return ProcessWebhook{Call: call}
+        }),
+    )
+    return webhookclient.New(func(cfg *webhookclient.Config) {
+        cfg.Endpoints = []webhookclient.Endpoint{processor.Endpoint("/webhooks")}
+    })
+}
 ```
 
-Set `WEBHOOK_CLIENT_SECRET` to the sending app's secret. A nonempty endpoint secret takes precedence. Configuration callbacks override environment defaults. The package registers the actual job type with Laravel. Use a persistent queue in production, not the `sync` driver.
+Set `WEBHOOK_CLIENT_SECRET` to a valid webhook secret provided by the sending app. This package tries to store and respond to the webhook as fast as possible. Processing is done via a queued job. It's recommended to use a real queue driver instead of the `sync` driver.
 
 ### Preparing the database
 
-Register your application's database driver, such as `sqlite.Driver`, `postgres.Driver` or `mysql.Driver`. This package does not select a production driver. Its migration creates `webhook_calls`, including a separate attachments column. Run `laravel migrate`. A database queue also needs Laravel's `queue.CreateTables` migration.
+By default, webhook calls are saved in the database. Register your application's database driver and run `laravel migrate` to create `webhook_calls`. A database queue also needs Laravel's `queue.CreateTables` migration.
 
 ### Taking care of routing
 
-`endpoint.Endpoint("/webhooks")` registers a POST route. Package routes use Laravel's bare route group without browser sessions, CSRF validation or an API prefix. Your global middleware still applies.
+At the app that sends webhooks, configure the receiving URL. `processor.Endpoint("/webhooks")` registers a POST route without browser sessions, CSRF validation or an API prefix. Your global middleware still applies.
 
 ## Usage
 
-First, the package verifies the signature. Invalid signatures fire `InvalidWebhookSignatureEvent`, return a `500` by default and never reach storage. A webhook profile then decides whether the request should be stored and processed. Ignored requests receive the configured successful response without queuing work.
+With the installation out of the way, let's take a look at how this package handles webhooks. First, it verifies if the signature is valid. If it is not, it returns an error and fires `InvalidWebhookSignatureEvent`. Requests with invalid signatures are not stored in the database.
 
-Accepted requests are stored before your native Laravel job is dispatched. Dispatch failures are saved in the call's exception field and returned. After dispatch, the package returns `{"message":"ok"}` by default. It does not deduplicate deliveries automatically.
+Next, the request is passed to a webhook profile that determines if it should be stored and processed. If accepted, it is stored in `webhook_calls` and passed to your queued job. Dispatch errors are stored in the call's `exception` field and returned.
 
-Read the [documentation](https://spatie.be/docs/laravel-webhook-client-go/v1/introduction) or the [repository docs](docs/introduction.md) for signature verification, custom models and jobs, multiple senders, attachments, replay and pruning. New calls keep file attachments separate from ordinary payload fields even when attachment extraction is disabled. The docs follow the PHP README's installation and usage sections, with Go examples and explicit behavior differences.
+After dispatch, the package returns `{"message":"ok"}` with a `200` status by default. You can create your own response.
+
+Read the [usage guide](docs/usage.md) for signature verification, profiles, storage, multiple senders and deleting old calls. See [customizing the package](docs/customizing-the-package.md) for custom validators, models and responses, or browse the [full documentation](https://spatie.be/docs/laravel-webhook-client-go/v1/introduction).
 
 ## Testing
 

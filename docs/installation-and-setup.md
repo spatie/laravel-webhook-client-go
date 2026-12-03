@@ -11,7 +11,7 @@ go get github.com/spatie/laravel-webhook-client-go@v0.1.1
 
 ## Configuring the package
 
-Go packages are configured in code. There is no config publishing command. Start with `NewWebhookConfig` to keep the default validator, profile, response and attachment settings:
+Create a configuration and a job that will process incoming webhooks:
 
 ```go
 import (
@@ -47,15 +47,15 @@ func Webhooks() laravel.Package {
 }
 ```
 
-Add `Webhooks()` to `laravel.Options.Packages` in `bootstrap/app.go`. Installing the module with `go get` does not activate it. The package registers the actual `ProcessWebhook` job type, including when you replace it with your own type.
+Add `Webhooks()` to `laravel.Options.Packages` in `bootstrap/app.go`. The package registers your job for queue workers.
 
-Set `WEBHOOK_CLIENT_SECRET` to a valid webhook secret provided by the sending app. An empty endpoint secret uses this package default. Set a nonempty endpoint secret when receiving calls from multiple apps. `WEBHOOK_CLIENT_DELETE_AFTER_DAYS` defaults to 30. Invalid typed environment settings stop startup. The callbacks passed to `New` run after environment defaults, so `cfg.SigningSecret` and `cfg.DeleteAfterDays` can override them in code.
+Set `WEBHOOK_CLIENT_SECRET` to a valid webhook secret. This value should be provided by the app that will send you webhooks. You can also pass a secret to `NewWebhookConfig` for each sender. Callbacks passed to `New` override environment defaults.
 
-The package tries to store and respond to the webhook as fast as possible. Processing the payload is done via a queued job. Use a persistent queue driver in production instead of the `sync` driver. Your job controls Laravel's retry, timeout, middleware and queue options. `processor.Job.Connection` and `processor.Job.Queue` override the job's destination when set.
+This package will try to store and respond to the webhook as fast as possible. Processing the payload is done via a queued job. It's recommended to use a real queue driver instead of the `sync` driver. Use `processor.Job.Connection` and `processor.Job.Queue` to select its connection and queue.
 
 ## Preparing the database
 
-By default, accepted webhook calls are saved in the database. The package registers a migration for the `webhook_calls` table, including payload, selected headers, attachments and exception data. Register your application's database driver explicitly through `laravel.Options.Drivers`. The package does not choose a database driver for consumers.
+By default, webhook calls are saved in the database. The package registers the migration that creates the `webhook_calls` table. Register your application's database driver in `laravel.Options.Drivers`.
 
 Run the migrations:
 
@@ -63,10 +63,8 @@ Run the migrations:
 laravel migrate
 ```
 
-A database-backed queue needs its own migration with `queue.CreateTables`. That is the application's responsibility. With a custom model, set `cfg.WithoutMigration = true` and register the custom model's migrations instead. The exported `Migration` value can also be registered directly when composing a package.
+A database-backed queue also needs Laravel's `queue.CreateTables` migration.
 
 ## Taking care of routing
 
-At the app that sends webhooks, configure the receiving URL. `processor.Endpoint("/webhook-receiving-url")` creates a POST route in Laravel's bare route group. It has no API prefix, browser session or CSRF middleware. Global middleware still applies, including request limits.
-
-You can register several endpoints or several routes using the same processor. Route names do not select configuration in Go. Each route closes over its processor, so PHP's random route-name token setting is not needed.
+Finally, let's take care of routing. At the app that sends webhooks, configure the URL where you want webhook requests to be sent. `processor.Endpoint("/webhook-receiving-url")` registers a POST route for that URL. The package uses Laravel's bare route group without browser sessions, an API prefix or CSRF validation. Your global middleware still applies.

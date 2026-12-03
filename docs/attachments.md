@@ -3,28 +3,16 @@ title: Storing attachments
 weight: 6
 ---
 
-By default, the package collects native Laravel uploads, including nested and repeated file fields. Files are stored in the dedicated attachments column, separate from the payload. A text or JSON input field called `attachments` is never overwritten.
-
-Each `Attachment` holds the original filename, detected MIME type, size, upload error code, original temporary path and content. Content uses `[]byte`, which JSON stores as base64. The temporary path is metadata only and is not usable after the request finishes.
+The package stores uploaded files separately from the webhook payload. You can read them from a stored call:
 
 ```go
-files, err := call.GetAttachments()
-if err != nil {
-    return err
-}
-for _, file := range files {
-    reader := file.Open()
-    // Copy reader to your chosen destination.
-    _ = reader
+func attachments(call webhookclient.WebhookCall) ([]webhookclient.Attachment, error) {
+    return call.GetAttachments()
 }
 ```
 
-`Open` reads persisted bytes without creating a temporary file. Treat filenames as untrusted metadata, never filesystem paths. `GetAttachments` reads the dedicated column first, including an explicitly empty list. If that column is nil, it can decode PHP-style legacy `payload["attachments"]` metadata. Malformed legacy data returns an error. This is an import convenience, not automatic PHP database schema migration.
+Each attachment includes its original filename, MIME type, size and content. Call `attachment.Open()` to read the saved bytes. The original temporary path is not usable after the request finishes.
 
-Set `cfg.StoreAttachments = false` to skip file-content extraction entirely. New calls store an explicit empty attachments list when no files are retained, including when extraction is disabled. This prevents ordinary payload fields from being interpreted as legacy attachments. Existing imported rows with a nil attachments column keep the legacy fallback.
+Set `WebhookConfig.StoreAttachments = false` to skip storing file contents. A regular input field called `attachments` remains part of the payload and is not treated as an uploaded file. Imported rows without a separate attachments value can still read PHP-style attachment metadata from the payload.
 
-Set `cfg.Attachments` to your own extraction function to choose specific files or add validation. The default `AttachmentsFromRequest` uses native map binding to enumerate uploads. `AttachmentFromUpload` converts one `*web.Upload` directly.
-
-Laravel consumes multipart bodies before handlers run. The default body-HMAC validator rejects multipart requests with `ErrBodyUnavailable`. Configure a sender-specific validator for its documented multipart authentication, such as a signed metadata header. Do not silently authenticate an empty body.
-
-Keep Laravel's request, field and upload limits enabled. Base64 adds about a third to the stored file size. Apply endpoint-appropriate upload limits and retain only the files you need.
+Laravel Go consumes multipart bodies before the handler runs. For multipart webhooks, use the sender's documented authentication scheme in a custom signature validator. The default body-HMAC validator cannot verify those requests. Keep request and upload limits enabled.
