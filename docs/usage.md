@@ -77,11 +77,13 @@ An unsupported method fails package registration. Laravel's own router can regis
 `Processor.Process` verifies the signature, calls the profile, stores the request and queues your job. Use it in your own handler:
 
 ```go
-response, err := processor.Process(r)
-if err != nil {
-    return web.Fail(err)
+func handleWebhook(r *web.Request) *web.Response {
+    response, err := processor.Process(r)
+    if err != nil {
+        return web.Fail(err)
+    }
+    return response
 }
-return response
 ```
 
 Call `processor.Job.Register(app)` in your package's registrar, or register the concrete job with `laravel.Options.Jobs`, when you don't install a package endpoint. Register `webhookclient.Migration` if using default storage without `webhookclient.New`. Direct processors use their explicit configuration, without the package's environment fallback.
@@ -91,8 +93,8 @@ Call `processor.Job.Register(app)` in your package's registrar, or register the 
 Find the saved call with your model's lookup API, then pass it to the same processor:
 
 ```go
-if err := processor.Dispatch(ctx, &call); err != nil {
-    return err
+func replay(ctx context.Context, call webhookclient.WebhookCall) error {
+    return processor.Dispatch(ctx, &call)
 }
 ```
 
