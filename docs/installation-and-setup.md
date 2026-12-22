@@ -3,10 +3,10 @@ title: Installation and setup
 weight: 2
 ---
 
-Requires Go 1.27 or newer and `go.laravel.com v0.4.0`. You can install the package with:
+Requires Go 1.27 or newer and `go.laravel.com v0.5.0`. You can install the package with:
 
 ```sh
-go get github.com/spatie/laravel-webhook-client-go@v0.1.2
+go get github.com/spatie/laravel-webhook-client-go@v0.1.3
 ```
 
 ## Configuring the package
